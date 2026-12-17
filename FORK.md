@@ -13,12 +13,16 @@ Upstream repository: <https://github.com/invoiceninja/invoiceninja> (`upstream`,
 |---|---|---|
 | `595756c477` | Build password reset links from the configured app URL | CVE-2026-150223 (port of upstream `6717a4cb3b`, currently only on `v5-develop`) |
 | `c290bc42e5` | Sanitize portal HTML output (terms, portal custom CSS/JS) | CVE-2026-71233, CVE-2026-150422 (upstream 5.14.1 renders raw) |
-| `4ec14598a4` | Scope client contact lookup; harden `/update`; restore auth throttles on self-host | IDOR in `ClientContactRepository`, `UPDATE_SECRET` default, self-host rate limiters were `Limit::none()` |
-| `aa3b40a1d6` | Harden PDF/CSS URL filtering against SSRF | `Purify` CSS `url()`/scheme handling, `SafeExternalUrl` self-host short-circuit |
+| `4ec14598a4` | Scope contact lookup; harden `/update`; restore auth throttles on self-host | IDOR in `ClientContactRepository`, `UPDATE_SECRET` default, self-host rate limiters were `Limit::none()` |
+| `99a63c4752` | Harden PDF/CSS URL filtering against SSRF | `Purify` CSS `url()`/scheme handling, `SafeExternalUrl` self-host short-circuit |
 
 Notes for the portal fixes: `portal_custom_js` is no longer rendered on self-hosted installs (hosted
 already did not render it); the setting is kept in storage. Two upstream unit tests that asserted
 the old self-host pass-through were updated to assert sanitisation.
+
+Checks run when the backports were written: `php -l` clean on every changed PHP file, and PHPUnit
+(`tests/Unit` — Purify*, XssSanitizationTest, PortalStyleAttributePassTest, SafeExternalUrlTest,
+Json* non-DB) 227 tests / 921 assertions passing on PHP 8.4.28.
 
 ## Syncing with upstream
 
