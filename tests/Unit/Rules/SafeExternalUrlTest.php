@@ -136,21 +136,25 @@ class SafeExternalUrlTest extends TestCase
         $this->assertAccepted('https://example.com/file.html');
     }
 
-    public function test_self_hosted_short_circuits_all_checks(): void
+    public function test_self_hosted_enforces_the_same_checks(): void
     {
         config(['ninja.environment' => 'selfhost']);
 
-        // Everything that would fail in hosted now passes.
+        /* Fork hardening: self-hosted no longer short-circuits. */
         foreach ([
             'http://10.0.0.2/logo.png',
             'http://localhost/probe',
             'file:///etc/passwd',
             'https://user:pass@evil.com/x',
             'javascript:alert(1)',
+            'https://169.254.169.254/latest/meta-data/',
+            'https://service.internal/logo.png',
         ] as $url) {
             $result = SafeExternalUrl::check($url);
-            $this->assertTrue($result['ok'], "Expected self-hosted to short-circuit: {$url}");
+            $this->assertFalse($result['ok'], "Expected self-hosted to reject: {$url}");
         }
+
+        $this->assertAccepted('https://example.com/logo.png');
     }
 
     public function test_validate_callback_fires_on_rejection(): void

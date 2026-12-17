@@ -230,8 +230,12 @@ class Purify
 
             // Additional URL safety check
             if (stripos($value, 'url(') !== false) {
-                // Only allow specific URL patterns
-                if (!preg_match('/url\s*\(\s*[\'"]?(https?:\/\/[^"\'\)]+)[\'"]?\s*\)/i', $value)) {
+                // Only allow specific URL patterns on public hosts
+                if (!preg_match('/url\s*\(\s*[\'"]?(https?:\/\/[^"\')]+)[\'"]?\s*\)/i', $value, $url_matches)) {
+                    continue;
+                }
+
+                if (! self::isHostSafe($url_matches[1])) {
                     continue;
                 }
             }
@@ -259,14 +263,70 @@ class Purify
             $css
         );
 
-        // Block http:// (SSRF vector to internal services) and file:// (local file access)
-        $css = preg_replace('/http\s*:\s*\/\//i', '', $css);
-        $css = preg_replace('/file\s*:\s*\/\//i', '', $css);
+        // Sanitize URL references before filtering: url() / quoted remote targets
+        // survive only for safe schemes and hosts.
+        $css = self::sanitizeCssUrls($css);
 
         // Escape closing style tags after normalization without changing other CSS syntax.
         return preg_replace_callback(
             '~</style~i',
             static fn(array $match): string => '\\3C ' . substr($match[0], 1),
+            $css
+        );
+    }
+
+    /**
+     * Sanitize URL references inside a <style> block.
+     *
+     * Only data:image URIs, relative paths and https URLs whose host passes
+     * isHostSafe() survive (plain http is dropped throughout, as before).
+     */
+    private static function sanitizeCssUrls(string $css): string
+    {
+        $check = static function (string $url): ?string {
+            $url = trim($url);
+
+            if ($url === '') {
+                return null;
+            }
+
+            if (preg_match('~^data:image/[a-z0-9.+-]+[;,]~i', $url)) {
+                return $url;
+            }
+
+            if (preg_match('~^(https?:)?//~i', $url)) {
+                if (stripos($url, 'https://') !== 0) {
+                    return null; // plain http and protocol-relative targets are not kept in CSS
+                }
+
+                return self::isHostSafe($url) ? $url : null;
+            }
+
+            if (preg_match('~^[a-z][a-z0-9+.-]*:~i', $url)) {
+                return null; // file:, ftp:, javascript:, data:text/html …
+            }
+
+            return $url; // relative path
+        };
+
+        $css = preg_replace_callback(
+            '/url\s*\(\s*([\'"]?)([^\'")]*)\1\s*\)/i',
+            static function (array $m) use ($check): string {
+                $safe = $check($m[2]);
+
+                return $safe === null ? 'none' : 'url(' . $m[1] . $safe . $m[1] . ')';
+            },
+            $css
+        );
+
+        // Quoted remote references outside url() such as image-set("https://…")
+        return preg_replace_callback(
+            '/([\'"])((?:https?|file|ftp):\/\/[^\'"]*)\1/i',
+            static function (array $m) use ($check): string {
+                $safe = $check($m[2]);
+
+                return $safe === null ? 'none' : $m[1] . $safe . $m[1];
+            },
             $css
         );
     }
@@ -331,7 +391,7 @@ class Purify
      * to handle ports, IP literals, IPv6 brackets, userinfo, or non-ASCII
      * hosts — those are filtered upstream.
      */
-    private static function isHostSafe(string $url): bool
+    public static function isHostSafe(string $url): bool
     {
         $host = parse_url($url, PHP_URL_HOST);
 
@@ -340,6 +400,20 @@ class Purify
         }
 
         $host = strtolower($host);
+
+        // Bare IP literals and single-label hostnames (localhost, intranet names…
+        // including hex/octal/integer IPv4 spellings).
+        if (filter_var($host, FILTER_VALIDATE_IP) !== false || str_starts_with($host, '[')) {
+            return false;
+        }
+
+        if (!str_contains($host, '.') || $host === 'localhost') {
+            return false;
+        }
+
+        if (preg_match('/^(0x[0-9a-f]+|\d+)(\.(0x[0-9a-f]+|\d+))*$/i', $host) === 1) {
+            return false;
+        }
 
         // IP-shape prefix: e.g. 127.0.0.1.attacker.com, 169.254.169.254.foo.test.
         // Four numeric octets at the start signal intent to imply an IP target.
@@ -578,7 +652,7 @@ class Purify
                         }
 
                         if ($is_allowed) {
-                            $is_http = str_starts_with($value, 'http://') || str_starts_with($value, 'https://');
+                            $is_http = (bool) preg_match('~^https?://~i', $value);
                             if (!$is_http || self::isHostSafe($value)) {
                                 if ($attr_name === 'src' && $imageFetcher !== null && self::isRemoteImageUrl($value)) {
                                     $value = $imageFetcher->inline($value) ?? self::TRANSPARENT_PNG_DATA_URI;
