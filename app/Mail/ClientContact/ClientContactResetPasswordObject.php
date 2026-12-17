@@ -38,10 +38,13 @@ class ClientContactResetPasswordObject
         App::setLocale($this->client_contact->preferredLocale());
         $t->replace(Ninja::transformTranslations($settings));
 
+        /* CVE-2026-150223: never build the reset link from the request Host header. */
+        $host_url = Ninja::isHosted() ? $this->company->domain() : (strlen($this->company->portal_domain ?? '') > 5 ? $this->company->portal_domain : rtrim((string) config('ninja.app_url'), '/'));
+
         $data = [
             'title' => ctrans('texts.your_password_reset_link'),
             'content' => ctrans('texts.reset_password'),
-            'url' => route('client.password.reset', ['token' => $this->token, 'email' => $this->client_contact->email]),
+            'url' => $host_url . route('client.password.reset', ['token' => $this->token, 'email' => $this->client_contact->email], false),
             'button' => ctrans('texts.reset'),
             'signature' => $settings->email_signature,
             'settings' => $settings,
