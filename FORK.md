@@ -15,6 +15,13 @@ Upstream repository: <https://github.com/invoiceninja/invoiceninja> (`upstream`,
 | `c290bc42e5` | Sanitize portal HTML output (terms, portal custom CSS/JS) | CVE-2026-71233, CVE-2026-150422 (upstream 5.14.1 renders raw) |
 | `4ec14598a4` | Scope contact lookup; harden `/update`; restore auth throttles on self-host | IDOR in `ClientContactRepository`, `UPDATE_SECRET` default, self-host rate limiters were `Limit::none()` |
 | `99a63c4752` | Harden PDF/CSS URL filtering against SSRF | `Purify` CSS `url()`/scheme handling, `SafeExternalUrl` self-host short-circuit |
+| `2d31ab7c8d` | nesbot/carbon 3.15.1 -> 3.15.2 | GHSA-2v85-79j8-g549, GHSA-5m4p-gmwq-gpww |
+| `2a13bc1d38` | Resolve the 2026-12-17 advisory batch for runtime packages | laravel 12.77, symfony 7.4.27, guzzle 7.19.1, predis ^3.6.1 (3.8.1), xmlseclibs ^3.1.6; `composer.json` policy unblocks the 7 xmlseclibs IDs (4.x needs phpseclib 3, socialite needs phpseclib 4) but keeps them in `composer audit` |
+
+Dependency policy note: `composer.json` `config.policy.advisories.ignore-id` holds `on-block` /
+`on-audit` flags for the seven `robrichards/xmlseclibs` advisories. `on-block` true unblocks
+`composer update`; `on-audit` false keeps `composer audit` reporting them (exit code non-zero by
+design until a fixed release becomes installable).
 
 Notes for the portal fixes: `portal_custom_js` is no longer rendered on self-hosted installs (hosted
 already did not render it); the setting is kept in storage. Two upstream unit tests that asserted
