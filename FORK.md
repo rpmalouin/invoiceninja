@@ -10,7 +10,7 @@ port of an upstream fix, a small hardening patch for the self-hosted mode
 
 - Upstream repository: <https://github.com/invoiceninja/invoiceninja> (`upstream`, branch `v5-stable`)
 - Fork branch: `v5-stable` (`origin` = `git@github.com:rpmalouin/invoiceninja.git`)
-- Baseline at the last check (2026-12-17): 9 commits ahead of `upstream/v5-stable`, 0 behind
+- Baseline at the last check (2026-12-17): 10 commits ahead of `upstream/v5-stable`, 0 behind
 
 The same summary sits at the top of [`README.md`](README.md), which is the only upstream file the
 fork edits for documentation (expect a conflict there on every upstream sync).
