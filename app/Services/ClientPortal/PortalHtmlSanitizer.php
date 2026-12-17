@@ -13,16 +13,11 @@
 namespace App\Services\ClientPortal;
 
 use App\Services\Pdf\Purify;
-use App\Utils\Ninja;
 
 final class PortalHtmlSanitizer
 {
     public function clean(string $html): string
     {
-        if (Ninja::isHosted() !== true) {
-            return $html;
-        }
-
         return $this->stripStyleAttributes(Purify::cleanUntrustedDocument($html, true));
     }
 

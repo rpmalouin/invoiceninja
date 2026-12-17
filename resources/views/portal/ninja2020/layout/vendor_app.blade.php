@@ -52,7 +52,7 @@
 
         @if((bool) \App\Utils\Ninja::isSelfHost())
             <style>
-                {!! $settings->portal_custom_css !!}
+                {!! str_ireplace('</style', '<\/style', (string) $settings->portal_custom_css) !!}
             </style>
         @endif
 
@@ -96,10 +96,4 @@
             </div>
         @endif
     </footer>
-
-    @if((bool) \App\Utils\Ninja::isSelfHost())
-        <script>
-            {!! $settings->portal_custom_js !!}
-        </script>
-    @endif
 </html>

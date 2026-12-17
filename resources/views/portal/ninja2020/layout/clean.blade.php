@@ -59,7 +59,7 @@
 
         @if((bool) \App\Utils\Ninja::isSelfHost() && isset($company))
             <style>
-                {!! $company->settings->portal_custom_css !!}
+                {!! str_ireplace('</style', '<\/style', (string) $company->settings->portal_custom_css) !!}
             </style>
         @endif
     </head>

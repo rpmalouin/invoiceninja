@@ -16,7 +16,7 @@ class PortalStyleAttributePassTest extends TestCase
     }
 
     #[DataProvider('nonHostedEnvironments')]
-    public function test_non_hosted_content_and_settings_are_unchanged(?string $environment): void
+    public function test_non_hosted_content_and_settings_are_sanitized(?string $environment): void
     {
         config(['ninja.environment' => $environment]);
         $html = '<style media="print" id="theme">@media (width < 1000px) { p { color: red; } }</style>'
@@ -24,8 +24,18 @@ class PortalStyleAttributePassTest extends TestCase
         $settings = ['portal_custom_head' => $html, 'portal_custom_footer' => $html, 'invoice_terms' => null];
         $sanitizer = new PortalHtmlSanitizer();
 
-        $this->assertSame($html, $sanitizer->clean($html));
-        $this->assertSame($settings, $sanitizer->cleanSettings($settings));
+        /* Fork hardening (CVE-2026-150422): self-hosted portals are sanitized like hosted ones. */
+        $clean = $sanitizer->clean($html);
+
+        $this->assertStringNotContainsString('<script', $clean);
+        $this->assertStringNotContainsString('portalProbe', $clean);
+        $this->assertSame($clean, $sanitizer->clean($html));
+
+        $cleaned = $sanitizer->cleanSettings($settings);
+
+        $this->assertStringNotContainsString('<script', $cleaned['portal_custom_head']);
+        $this->assertStringNotContainsString('<script', $cleaned['portal_custom_footer']);
+        $this->assertNull($cleaned['invoice_terms']);
     }
 
     public static function nonHostedEnvironments(): array
