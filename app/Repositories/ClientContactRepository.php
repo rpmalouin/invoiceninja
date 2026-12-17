@@ -76,7 +76,11 @@ class ClientContactRepository extends BaseRepository
             $update_contact = null;
 
             if (isset($contact['id'])) {
-                $update_contact = ClientContact::find($contact['id']);
+                /* Scope the lookup to the client's company so a supplied id cannot
+                 * pull another company's contact into this client (IDOR). */
+                $update_contact = ClientContact::query()
+                    ->where('company_id', $client->company_id)
+                    ->find($contact['id']);
             }
 
             if (! $update_contact) {

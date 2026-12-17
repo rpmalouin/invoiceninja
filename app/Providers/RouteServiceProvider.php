@@ -55,25 +55,18 @@ class RouteServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('login', function (Request $request) {
-            if (Ninja::isSelfHost()) {
-                return Limit::none();
-            } else {
-                return [
-                    Limit::perMinute(4)->by($request->ip()),
-                    Limit::perMinute(10)->by($request->email ?? '')
-                ];
-            }
+            /* Fork hardening: the auth limiters apply to self-hosted installs too. */
+            return [
+                Limit::perMinute(4)->by($request->ip()),
+                Limit::perMinute(10)->by($request->email ?? '')
+            ];
         });
 
         RateLimiter::for('precheck', function (Request $request) {
-            if (Ninja::isSelfHost()) {
-                return Limit::none();
-            } else {
-                return [
-                    Limit::perMinute(4)->by($request->ip()),
-                    Limit::perMinute(10)->by($request->email ?? '')
-                ];
-            }
+            return [
+                Limit::perMinute(4)->by($request->ip()),
+                Limit::perMinute(10)->by($request->email ?? '')
+            ];
         });
 
         RateLimiter::for('api', function (Request $request) {
@@ -121,10 +114,6 @@ class RouteServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('daily-verify', function (Request $request) {
-            if (Ninja::isSelfHost()) {
-                return Limit::none();
-            }
-
             $identity = $request->user()->email
                 ?? $request->input('email')
                 ?? $request->ip();
@@ -155,10 +144,6 @@ class RouteServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('portal-login', function (Request $request) {
-            if (Ninja::isSelfHost()) {
-                return Limit::none();
-            }
-
             return [
                 Limit::perMinute(4)->by($request->ip()),
                 Limit::perMinute(10)->by($request->input('email') ?? ''),
@@ -166,10 +151,6 @@ class RouteServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('portal-auth', function (Request $request) {
-            if (Ninja::isSelfHost()) {
-                return Limit::none();
-            }
-
             $limits = [
                 Limit::perMinute(15)->by($request->ip()),
             ];
@@ -182,10 +163,6 @@ class RouteServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('contact-login', function (Request $request) {
-            if (Ninja::isSelfHost()) {
-                return Limit::none();
-            }
-
             return [
                 Limit::perMinute(4)->by($request->ip()),
                 Limit::perMinute(10)->by($request->input('email') ?? ''),
@@ -193,10 +170,6 @@ class RouteServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('password-reset', function (Request $request) {
-            if (Ninja::isSelfHost()) {
-                return Limit::none();
-            }
-
             return [
                 Limit::perMinute(4)->by($request->ip()),
                 Limit::perMinute(6)->by($request->input('email') ?? ''),
@@ -215,10 +188,6 @@ class RouteServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('contact-register', function (Request $request) {
-            if (Ninja::isSelfHost()) {
-                return Limit::none();
-            }
-
             return [
                 Limit::perMinute(5)->by($request->ip()),
                 Limit::perMinute(5)->by($request->input('email') ?? ''),

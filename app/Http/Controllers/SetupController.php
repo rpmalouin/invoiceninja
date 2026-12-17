@@ -265,7 +265,11 @@ class SetupController extends Controller
 
     public function update()
     {
-        if (! request()->has('secret') || (request()->input('secret') != config('ninja.update_secret'))) {
+        /* Hardening: an unset UPDATE_SECRET disables the web updater; the
+         * comparison is constant-time. */
+        $update_secret = (string) config('ninja.update_secret');
+
+        if ($update_secret === '' || ! request()->has('secret') || ! hash_equals($update_secret, (string) request()->input('secret'))) {
             return redirect('/');
         }
 
