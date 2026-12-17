@@ -1,3 +1,17 @@
+# Why this fork
+
+`rpmalouin/invoiceninja` is a maintenance fork of [`invoiceninja/invoiceninja`](https://github.com/invoiceninja/invoiceninja)
+that tracks the `v5-stable` branch. It exists to carry security backports and self-hosted hardening
+fixes that upstream has not yet shipped on `v5-stable`: the reset-password host-header fix from
+`v5-develop`, sanitisation of invoice and client-portal terms and portal custom CSS/JS,
+company-scoped contact lookup, a `/update` endpoint that stays disabled unless a secret is
+configured, restored auth throttles on self-hosted installs, SSRF-hardened PDF/CSS URL handling,
+and dependency updates for published GitHub advisories. It adds no features and changes no product
+behaviour beyond those fixes. See [FORK.md](FORK.md) for the commit list, the reasons, and the
+upstream sync procedure.
+
+The rest of this document is upstream's README.
+
 <p align="center">
 <a href ="https://www.youtube.com/watch?v=CxGxXiotv0I" target="_blank" title="Invoice Ninja Overview Video"><img src="https://raw.githubusercontent.com/hillelcoren/invoice-ninja/master/public/images/round_logo.png" alt="Sublime's custom image"/></a>
 </p>

@@ -1,13 +1,21 @@
-# Why this fork
+# rpmalouin/invoiceninja — fork notes
+
+## Why this fork
 
 `rpmalouin/invoiceninja` is a fork of [`invoiceninja/invoiceninja`](https://github.com/invoiceninja/invoiceninja)
-that tracks **`v5-stable`** and carries security backports that the upstream stable branch does not
-have yet. Nothing here is a feature fork: every commit is either a port of an upstream fix or a
-small hardening patch for the self-hosted mode (`NINJA_ENVIRONMENT=selfhost`).
+that tracks **`v5-stable`** and carries security backports and self-hosted hardening fixes that the
+upstream stable branch does not have yet. Nothing here is a feature fork: every commit is either a
+port of an upstream fix, a small hardening patch for the self-hosted mode
+(`NINJA_ENVIRONMENT=selfhost`), or a dependency update for a published advisory.
 
-Upstream repository: <https://github.com/invoiceninja/invoiceninja> (`upstream`, branch `v5-stable`).
+- Upstream repository: <https://github.com/invoiceninja/invoiceninja> (`upstream`, branch `v5-stable`)
+- Fork branch: `v5-stable` (`origin` = `git@github.com:rpmalouin/invoiceninja.git`)
+- Baseline at the last check (2026-12-17): 9 commits ahead of `upstream/v5-stable`, 0 behind
 
-## Backports on `v5-stable` (2026-12-17)
+The same summary sits at the top of [`README.md`](README.md), which is the only upstream file the
+fork edits for documentation (expect a conflict there on every upstream sync).
+
+## Commits on `v5-stable`
 
 | Commit | Subject | Reference |
 |---|---|---|
@@ -16,20 +24,53 @@ Upstream repository: <https://github.com/invoiceninja/invoiceninja> (`upstream`,
 | `4ec14598a4` | Scope contact lookup; harden `/update`; restore auth throttles on self-host | IDOR in `ClientContactRepository`, `UPDATE_SECRET` default, self-host rate limiters were `Limit::none()` |
 | `99a63c4752` | Harden PDF/CSS URL filtering against SSRF | `Purify` CSS `url()`/scheme handling, `SafeExternalUrl` self-host short-circuit |
 | `2d31ab7c8d` | nesbot/carbon 3.15.1 -> 3.15.2 | GHSA-2v85-79j8-g549, GHSA-5m4p-gmwq-gpww |
-| `2a13bc1d38` | Resolve the 2026-12-17 advisory batch for runtime packages | laravel 12.77, symfony 7.4.27, guzzle 7.19.1, predis ^3.6.1 (3.8.1), xmlseclibs ^3.1.6; `composer.json` policy unblocks the 7 xmlseclibs IDs (4.x needs phpseclib 3, socialite needs phpseclib 4) but keeps them in `composer audit` |
+| `2a13bc1d38` | Resolve the 2026-12-17 advisory batch for runtime packages | laravel 12.77, symfony 7.4.27, guzzle 7.19.1, predis ^3.6.1 (3.8.1), xmlseclibs ^3.1.6; see the dependency notes below |
 
-Dependency policy note: `composer.json` `config.policy.advisories.ignore-id` holds `on-block` /
-`on-audit` flags for the seven `robrichards/xmlseclibs` advisories. `on-block` true unblocks
-`composer update`; `on-audit` false keeps `composer audit` reporting them (exit code non-zero by
-design until a fixed release becomes installable).
+Documentation-only commits (`FORK.md`, the README notice) do not appear in the table.
 
-Notes for the portal fixes: `portal_custom_js` is no longer rendered on self-hosted installs (hosted
-already did not render it); the setting is kept in storage. Two upstream unit tests that asserted
-the old self-host pass-through were updated to assert sanitisation.
+### What the fork touches
 
-Checks run when the backports were written: `php -l` clean on every changed PHP file, and PHPUnit
-(`tests/Unit` — Purify*, XssSanitizationTest, PortalStyleAttributePassTest, SafeExternalUrlTest,
-Json* non-DB) 227 tests / 921 assertions passing on PHP 8.4.28.
+- Mail reset links: `app/Mail/Admin/ResetPasswordObject.php`,
+  `app/Mail/ClientContact/ClientContactResetPasswordObject.php` — links built from
+  `config('ninja.app_url')` (or the company portal domain) with relative routes, not the request
+  `Host` header.
+- Portal HTML: `app/Services/ClientPortal/PortalHtmlSanitizer.php` and the portal Blade views
+  (`terms.blade.php`, `components/livewire/terms.blade.php`,
+  `components/livewire/required-client-info.blade.php`, `html-viewer.blade.php`,
+  `layout/app.blade.php`, `layout/clean.blade.php`, `layout/vendor_app.blade.php`). Terms are
+  purified at render (`cleanUntrustedDocument`, independent of `DISABLE_PURIFY_HTML`), and
+  `portal_custom_js` is no longer rendered on self-hosted installs (hosted already did not render
+  it); the setting is kept in storage. Two upstream tests that asserted the old self-host
+  pass-through now assert sanitisation.
+- Tenancy and setup: `app/Repositories/ClientContactRepository.php` (contact ids scoped to the
+  company), `app/Http/Controllers/SetupController.php` (the `/update` endpoint requires a
+  non-empty `UPDATE_SECRET` and compares with `hash_equals`), `.env.example`
+  (`UPDATE_SECRET=` empty by default), `app/Providers/RouteServiceProvider.php` (auth-sensitive
+  throttles restored on self-host; `api`, `refresh`, `404`, `signup` unchanged).
+- URL safety: `app/Services/Pdf/Purify.php` (`isHostSafe()`, `sanitizeCssUrls()`),
+  `app/Rules/SafeExternalUrl.php` (no self-host short-circuit).
+- Tests: `tests/Unit/PortalStyleAttributePassTest.php`, `tests/Unit/Rules/SafeExternalUrlTest.php`.
+- Dependencies: `composer.json`, `composer.lock` (below).
+
+### Dependency notes (2026-12-17)
+
+The runtime packages flagged by `composer audit` on 2026-12-17 (72 advisories across 20 packages)
+were bumped to fixed versions inside the PHP 8.2 platform the application targets: laravel/framework
+12.77.0, the Symfony 7.4.26/7.4.27 patch series (cache, config, console, dependency-injection,
+error-handler, framework-bundle, http-client, http-foundation, http-kernel, mailer, mime, process,
+psr-http-message-bridge, routing, serializer, string, translation, validator, …), guzzle 7.19.1,
+guzzlehttp/psr7 2.13.8, laminas-diactoros 3.9.2, setasign/fpdi 2.6.12, smalot/pdfparser 2.15.0,
+laravel/octane 2.28.0, league/commonmark 2.10.14. Constraints: `predis/predis ^2 -> ^3.6.1`
+(installed 3.8.1; Laravel 12 supports predis ^3 and the `client => predis` config is unchanged) and
+`robrichards/xmlseclibs ^3.1 -> ^3.1.6`.
+
+`robrichards/xmlseclibs` is an accepted exception. GitHub marks every release `<4.0.0` as affected,
+but 4.x requires `phpseclib ~3` while `laravel/socialite` requires `phpseclib ^4`, so no installable
+fixed release exists. `composer.json` `config.policy.advisories.ignore-id` therefore lists the seven
+xmlseclibs advisory IDs with `on-block: true` (unblocks `composer update`) and `on-audit: false`
+(keeps `composer audit` reporting them — its exit code stays non-zero by design) plus a reason. The
+package is used only for Verifactu XML signing/verification, not for decrypting untrusted XML.
+Remove the exception when a release compatible with `phpseclib ^4` exists.
 
 ## Syncing with upstream
 
@@ -40,16 +81,34 @@ git merge upstream/v5-stable        # merge, never rebase: the backport commits 
 git push origin v5-stable
 ```
 
-When upstream ships the same fixes on `v5-stable`, drop the local commit in favour of upstream's
-(the reset-link commit is already upstream's own hunk, so it disappears cleanly in the merge).
+Expected conflict points: `README.md` (the fork notice at the top), and `composer.json` /
+`composer.lock` when upstream updates dependencies in the same range. When upstream ships one of
+the fixes on `v5-stable`, drop the local commit in favour of upstream's (the reset-link commit is
+upstream's own hunk, so it disappears cleanly in the merge).
 
 ## Running the checks
 
-This host has no PHP runtime; lint and tests run in throwaway containers:
+Lint and tests run in throwaway containers (no PHP runtime on the host):
 
 ```bash
 docker run --rm --network none -v "$PWD:/app" -w /app php:8.4-cli php -l <file.php>
-docker run --rm -v "$PWD:/app" -v <empty-dir>:/admin-api -w /app composer:2 \
-  composer install --no-scripts --ignore-platform-reqs --prefer-dist   # composer.json has a vestigial ../admin-api path repo
-docker run --rm -v "$PWD:/app" -w /app php:8.4-cli php vendor/bin/phpunit tests/Unit/<Test>.php
+
+# composer.json has a vestigial ../admin-api path repo: mount an empty dir there.
+# Do NOT use --ignore-platform-reqs: it ignores the config.platform php 8.2.0 pin and lets in
+# Symfony 8.x packages (PHP >= 8.4.1). Ignore only the extension requirements instead.
+mkdir -p /tmp/admin-api
+docker run --rm -v "$PWD:/app" -v /tmp/admin-api:/admin-api -w /app composer:2 \
+  composer install --no-scripts --ignore-platform-req='ext-*' --prefer-dist
+
+docker run --rm -v "$PWD:/app" -w /app php:8.4-cli php vendor/bin/phpunit --no-coverage \
+  tests/Unit/PortalStyleAttributePassTest.php tests/Unit/PurifyHostSafetyTest.php \
+  tests/Unit/PurifyStyleAttributesTest.php tests/Unit/PurifyStyleEscapeTest.php \
+  tests/Unit/XssSanitizationTest.php tests/Unit/Rules/SafeExternalUrlTest.php
 ```
+
+The non-DB unit subset above passes on PHP 8.4.28 (200 tests / 860 assertions) with the current
+lock. DB-backed suites need the MySQL test connection (`db-ninja-03`) and are not run here;
+`phpunit.xml` stops on the first error, so a full `tests/Unit` run aborts on its first DB test.
+
+`composer.json` needs GitHub API access for its two VCS repositories; unauthenticated runs hit the
+60 requests/hour limit. Provide a token through `COMPOSER_AUTH` (do not commit it).
