@@ -20,8 +20,10 @@ use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Mail\Mailables\Headers;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
+use Symfony\Component\Mime\Part\DataPart;
 
 class EmailMailable extends Mailable
 {
@@ -39,6 +41,63 @@ class EmailMailable extends Mailable
                 $message->getHeaders()->addMailboxListHeader($name, $addresses);
             });
         }
+
+        // Embed the company logo as an inline (CID) MIME part so it renders in mail
+        // clients that cannot resolve the app's /storage/... URL (self-hosted logos
+        // are stored under the app URL, which is not reachable from the outside).
+        $this->withSymfonyMessage(function ($message) {
+            $logo = (string) ($this->email_object->settings->company_logo ?? '');
+
+            if ($logo === '') {
+                return;
+            }
+
+            $path = parse_url($logo, PHP_URL_PATH) ?: $logo;
+
+            if (! str_contains($path, '/storage/')) {
+                return;
+            }
+
+            $relative = ltrim(Str::after($path, '/storage/'), '/');
+
+            if ($relative === '') {
+                return;
+            }
+
+            try {
+                $disk = Storage::disk(config('filesystems.default'));
+
+                if (! $disk->exists($relative)) {
+                    return;
+                }
+
+                $bytes = $disk->get($relative);
+
+                if (! $bytes) {
+                    return;
+                }
+
+                $cid = 'company-logo@invoices.home';
+                $part = new DataPart($bytes, basename($relative), 'image/png');
+                $part->asInline()->setContentId($cid);
+                $message->addPart($part);
+
+                $html = $message->getHtmlBody();
+
+                if (is_string($html)) {
+                    $html = str_replace([
+                        'src="'.$logo.'"',
+                        "src='".$logo."'",
+                        'src="'.e($logo).'"',
+                        'src="'.$path.'"',
+                    ], 'src="cid:'.$cid.'"', $html);
+
+                    $message->html($html);
+                }
+            } catch (\Throwable $e) {
+                // Keep the original logo reference if the inline part cannot be built.
+            }
+        });
     }
 
     /**
