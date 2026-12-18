@@ -6,9 +6,10 @@ fixes that upstream has not yet shipped on `v5-stable`: the reset-password host-
 `v5-develop`, sanitisation of invoice and client-portal terms and portal custom CSS/JS,
 company-scoped contact lookup, a `/update` endpoint that stays disabled unless a secret is
 configured, restored auth throttles on self-hosted installs, SSRF-hardened PDF/CSS URL handling,
-and dependency updates for published GitHub advisories. It adds no features and changes no product
-behaviour beyond those fixes. See [FORK.md](FORK.md) for the commit list, the reasons, and the
-upstream sync procedure.
+inline (CID) embedding of the company logo in client emails so it renders without a publicly
+reachable app URL, and dependency updates for published GitHub advisories. It adds no features and
+changes no product behaviour beyond those fixes. See [FORK.md](FORK.md) for the commit list, the
+reasons, and the upstream sync procedure.
 
 The rest of this document is upstream's README.
 

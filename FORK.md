@@ -24,6 +24,7 @@ fork edits for documentation (expect a conflict there on every upstream sync).
 | `c290bc42e5` | Sanitize portal HTML output (terms, portal custom CSS/JS) | CVE-2026-71233, CVE-2026-150422 (upstream 5.14.1 renders raw) |
 | `4ec14598a4` | Scope contact lookup; harden `/update`; restore auth throttles on self-host | IDOR in `ClientContactRepository`, `UPDATE_SECRET` default, self-host rate limiters were `Limit::none()` |
 | `99a63c4752` | Harden PDF/CSS URL filtering against SSRF | `Purify` CSS `url()`/scheme handling, `SafeExternalUrl` self-host short-circuit |
+| `6992238250` | Embed the company logo inline (CID) in client emails | self-hosted logo URL `/storage/...` is relative/unreachable from external mail clients; inline MIME part renders everywhere |
 | `2d31ab7c8d` | nesbot/carbon 3.15.1 -> 3.15.2 | GHSA-2v85-79j8-g549, GHSA-5m4p-gmwq-gpww |
 | `2a13bc1d38` | Resolve the 2026-12-17 advisory batch for runtime packages | laravel 12.77, symfony 7.4.27, guzzle 7.19.1, predis ^3.6.1 (3.8.1), xmlseclibs ^3.1.6; see the dependency notes below |
 
@@ -50,6 +51,10 @@ Documentation-only commits (`FORK.md`, the README notice) do not appear in the t
   throttles restored on self-host; `api`, `refresh`, `404`, `signup` unchanged).
 - URL safety: `app/Services/Pdf/Purify.php` (`isHostSafe()`, `sanitizeCssUrls()`),
   `app/Rules/SafeExternalUrl.php` (no self-host short-circuit).
+- Client emails: `app/Services/Email/EmailMailable.php` embeds the company logo as an inline CID MIME
+  part (bytes read from the default file disk) and rewrites its `src` to
+  `cid:company-logo@invoices.home`, so the header logo renders in external mail clients even though the
+  self-hosted `/storage/...` URL is not publicly reachable.
 - Tests: `tests/Unit/PortalStyleAttributePassTest.php`, `tests/Unit/Rules/SafeExternalUrlTest.php`.
 - Dependencies: `composer.json`, `composer.lock` (below).
 
